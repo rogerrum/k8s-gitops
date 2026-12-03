@@ -67,7 +67,7 @@ app-template:
         app:
           image:
             repository: ghcr.io/home-operations/home-assistant
-            tag: &hass-image 2026.11.3
+            tag: &hass-image 2026.12.0
           env:
             TZ: "America/Chicago"
 #          envFrom:
