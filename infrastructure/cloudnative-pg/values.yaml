@@ -57,7 +57,7 @@ grafanaDashboards:
     allowCrossNamespaceImport: true
     folder: infrastructure
     # renovate: depName=20417
-    url: https://grafana.com/api/dashboards/20417/revisions/4/download
+    url: https://grafana.com/api/dashboards/20417/revisions/5/download
     datasources:
       - inputName: DS_PROMETHEUS
         datasourceName: Prometheus
