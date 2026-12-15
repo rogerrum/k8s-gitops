@@ -29,7 +29,7 @@ app-template:
         main:
           image:
             repository: itzg/minecraft-bedrock-server
-            tag: latest@sha256:2132baf1b5a16b7a8bc4da35f91493158fe1e8cdd86e6840057529c14a5fcbd0
+            tag: latest@sha256:185de758d28a8d3d9fc9c92a14afb1d9e7e41d56cc74b99036d19df6dd18298b
           env:
             EULA: "TRUE"
             TZ: America/Chicago
