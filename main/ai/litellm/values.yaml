@@ -2,7 +2,7 @@ ollama:
   # No /v1 suffix: litellm's native "ollama/" model provider talks to
   # Ollama's own API (/api/chat, /api/generate), not the OpenAI-compatible
   # /v1 endpoints -- pointing api_base at /v1 here causes a 404 from Ollama.
-  baseUrl: http://192.168.1.16:11434
+  baseUrl: http://192.168.1.16:8080
 
 litellm:
   # renovate: datasource=docker depName=ghcr.io/berriai/litellm
@@ -23,14 +23,16 @@ litellm:
 # uses). No cloud API keys/billing involved.
 models:
   - name: primary
-    # Fast pass: used for the bulk of PR review comments.
-    modelName: ollama/qwen2.5-coder-7b
-    model: ollama/qwen2.5-coder:7b-instruct
+    # Fast pass: bulk of PR review comments (~1.5s load, ~6.5 GB VRAM)
+    modelName: Qwen3.5-9B
+    model: openai/Qwen3.5-9B
+
   - name: smart
-    # Deep pass: used for the final/summary verdict on a PR.
-    modelName: ollama/qwen2.5-coder-14b
-    model: ollama/qwen2.5-coder:14b-instruct
+    # Deep pass: final/summary verdict on a PR (~3s load, ~13.2 GB VRAM)
+    modelName: Qwen3.6-35B
+    model: openai/Qwen3.6-35B
+
   - name: fallback
-    # Different model family, used if the primary model errors out.
-    modelName: ollama/llama3-1-8b
-    model: ollama/llama3.1:8b
+    # Different model family if primary errors out (~2s load, ~8.5 GB VRAM)
+    modelName: Gemma-4-12B
+    model: openai/Gemma-4-12B
