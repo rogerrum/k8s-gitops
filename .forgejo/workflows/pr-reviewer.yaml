@@ -74,11 +74,11 @@ jobs:
           # Primary model (fast pass) -- local Ollama, no API key/billing
           ai-base-url: http://litellm.ai.svc.cluster.local:4000/v1
           ai-api-format: openai
-          ai-model: ollama/qwen2.5-coder-7b
+          ai-model: Qwen3.5-9B
           ai-api-key: ${{ secrets.LITELLM_API_KEY }}
           ai-fallback-base-url: http://litellm.ai.svc.cluster.local:4000/v1
           ai-fallback-api-format: openai
-          ai-fallback-model: ollama/llama3-1-8b
+          ai-fallback-model: Gemma-4-12B
           ai-fallback-api-key: ${{ secrets.LITELLM_API_KEY }}
           # json_object only guarantees syntactically valid JSON, not that
           # required keys are present -- our small local models (qwen/llama)
@@ -94,7 +94,7 @@ jobs:
           ai-smart-base-url: http://litellm.ai.svc.cluster.local:4000/v1
           ai-smart-api-key: ${{ secrets.LITELLM_API_KEY }}
           ai-smart-api-format: openai
-          ai-smart-model: ollama/qwen2.5-coder-14b
+          ai-smart-model: Qwen3.6-35B
           smart-model-context-tokens: 32768
 
           # Action config
