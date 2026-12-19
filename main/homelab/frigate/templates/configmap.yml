@@ -110,10 +110,10 @@ data:
         default: 7
 
     genai:
-      ollama: # any name you like
-        provider: ollama
-        base_url: http://192.168.1.16:11434
-        model: llava:7b
+      llamacpp: # any name you like
+        provider: llamacpp
+        base_url: http://192.168.1.16:8080
+        model: Qwen3.5-9B
         roles:
           - descriptions
           - embeddings
