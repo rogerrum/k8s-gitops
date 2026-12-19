@@ -112,7 +112,7 @@ data:
     genai:
       llamacpp: # any name you like
         provider: llamacpp
-        base_url: http://192.168.1.16:8080
+        base_url: http://192.168.1.16:3030
         model: Qwen3.5-9B
         roles:
           - descriptions
