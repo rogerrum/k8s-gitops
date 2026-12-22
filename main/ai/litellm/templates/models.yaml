@@ -12,6 +12,7 @@ spec:
   params:
     model: {{ .model }}
     apiBase: {{ $.Values.ollama.baseUrl }}
+    apiKey: sk-dummy
     # No apiKeyRef: Ollama is unauthenticated on the local LAN (same server
     # frigate's genai integration already talks to).
     dropParams: true
