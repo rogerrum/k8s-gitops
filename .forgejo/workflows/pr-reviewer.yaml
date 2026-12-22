@@ -8,7 +8,8 @@
 #
 # Manual prerequisites before this workflow will actually work -- see
 # main/ai/STEPS.md for the full checklist (1Password items, Ollama models,
-# Forgejo Authorized Integration audience, repo secret).
+# repo secret). Auth uses the workflow's own automatic Actions token
+# (forgejo.token) -- no Forgejo Authorized Integration setup needed.
 
 name: AI PR Review
 
@@ -27,8 +28,6 @@ on: # yamllint disable-line rule:truthy
       pr_number:
         description: PR number to (re-)review
         required: true
-
-enable-openid-connect: true
 
 concurrency:
   group: ${{ forgejo.workflow }}-${{ forgejo.event.pull_request.number || forgejo.ref }}${{ forgejo.event.action == 'labeled' && format('-label-{0}', forgejo.run_id) || '' }}
@@ -60,16 +59,33 @@ jobs:
           fetch-depth: 0
           ref: ${{ forgejo.event.pull_request.head.sha || steps.prctx.outputs.head_sha }}
 
+      # Auth: use the workflow's own automatic Actions token (the same
+      # built-in token diff-hr-on-pr.yaml and labeler.yaml already use
+      # reliably) rather than forgejo-auth-method: authorized_integration.
+      #
+      # Root-caused via the action's bundled dist/index.js: in
+      # authorized_integration mode, every run makes two network calls --
+      # preflightAuthentication() (a direct Forgejo REST call) and
+      # getJwt() (the OIDC token exchange) -- that are the ONLY calls in
+      # the whole codebase NOT wrapped in try/catch. Every other API call
+      # (listing PR files/comments, posting the review, etc.) degrades
+      # gracefully on failure; these two don't, so any transient hiccup
+      # against Forgejo (e.g. a slow Postgres checkpoint under Longhorn
+      # storage-node I/O contention) throws an uncaught
+      # "Platform request failed: fetch failed" that kills the whole run
+      # before any actual review work starts -- matching the ~25-27s
+      # failed-run durations we kept seeing. In token mode,
+      # preflightAuthentication() is skipped entirely
+      # (`if (!this.isAuthorizedIntegrationMode()) return;`) and getJwt()
+      # is never called, removing both failure points outright.
       - name: AI PR Review
         uses: https://github.com/misospace/pr-reviewer-action@7a1a4d8e61f3c18687696919d55b6369794a6f1f # v3.11.2
         with:
           # Platform
           platform: forgejo
           forgejo-api-url: http://forgejo-http.default.svc.cluster.local:3000/
-          forgejo-auth-method: authorized_integration
-          # Replace with the real audience UUID after creating the
-          # Authorized Integration in Forgejo's admin UI -- see STEPS.md.
-          forgejo-authorized-integration-audience: u:1:286bb93e-8cb4-4440-89e3-ba151bf40ada
+          forgejo-auth-method: token
+          github-token: ${{ forgejo.token }}
 
           # Primary model (fast pass) -- local Ollama, no API key/billing
           ai-base-url: http://litellm.ai.svc.cluster.local:4000/v1
