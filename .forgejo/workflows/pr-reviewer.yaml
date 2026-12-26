@@ -79,7 +79,7 @@ jobs:
       # (`if (!this.isAuthorizedIntegrationMode()) return;`) and getJwt()
       # is never called, removing both failure points outright.
       - name: AI PR Review
-        uses: https://github.com/misospace/pr-reviewer-action@7a1a4d8e61f3c18687696919d55b6369794a6f1f # v3.11.2
+        uses: https://github.com/misospace/pr-reviewer-action@c9f4c6b32eed0f27508265eb4533bf3484bec2b0 # v4.0.1
         with:
           # Platform
           platform: forgejo
