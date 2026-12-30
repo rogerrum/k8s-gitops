@@ -17,7 +17,7 @@ app-template:
         main:
           image:
             repository: ghcr.io/rogerrum/docker-oscar
-            tag: main@sha256:4e190544d116457a4d73bb389467c4a5a357664630c6f6423f5c4ec8b8c368da
+            tag: main@sha256:30fbb319c65dff32d2f41ef90aac3ccb2ed61bf2e6dcb574c05a844ffdba311c
             pullPolicy: Always
 
   service:
@@ -54,9 +54,12 @@ app-template:
   persistence:
     oscar-data:
       enabled: true
-      existingClaim: "oscar-data"
+      existingClaim: "nas-data-pvc"
       globalMounts:
         - path: /config/Documents/OSCAR20_Data
+          subPath: oscar-v2/OSCAR20_Data
+        - path: /config/.config
+          subPath: oscar-v2/config
 
     oscar-data-v1:
       enabled: true

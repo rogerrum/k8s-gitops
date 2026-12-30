@@ -24,7 +24,7 @@ spec:
               volumeMounts:
                 - name: backup
                   mountPath: /config/SDCARD
-                  subPath: oscar-v2
+                  subPath: oscar-v2/SDCARD
           volumes:
             - name: backup
               persistentVolumeClaim:
