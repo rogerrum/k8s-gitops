@@ -17,7 +17,7 @@ app-template:
         main:
           image:
             repository: ghcr.io/rogerrum/docker-oscar
-            tag: main
+            tag: main@sha256:4e190544d116457a4d73bb389467c4a5a357664630c6f6423f5c4ec8b8c368da
             pullPolicy: Always
 
   service:
