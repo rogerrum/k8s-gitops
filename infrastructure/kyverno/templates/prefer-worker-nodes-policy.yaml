@@ -32,32 +32,71 @@ spec:
         !(object.metadata.namespace in
           ["kube-system", "kyverno", "longhorn-system"])
   mutations:
-    # ApplyConfiguration is a structured (server-side-apply-style) merge, so
-    # this only ever touches nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution
-    # — any existing requiredDuringSchedulingIgnoredDuringExecution or other
-    # affinity fields on the pod are preserved, same as the original
+    # JSONPatch (not ApplyConfiguration) is required here: the corev1 schema
+    # has no mergeKey on preferredDuringSchedulingIgnoredDuringExecution, so
+    # it (and its nested preference/matchExpressions) are atomic, and
+    # ApplyConfiguration refuses to touch atomic fields
+    # (see https://github.com/kyverno/kyverno/issues/15094). The three
+    # branches below only ever replace the preferred-affinity list itself,
+    # preserving any existing requiredDuringSchedulingIgnoredDuringExecution
+    # or other affinity fields on the pod — same as the original
     # patchStrategicMerge behavior.
-    - patchType: ApplyConfiguration
-      applyConfiguration:
+    - patchType: JSONPatch
+      jsonPatch:
         expression: >
-          Object{
-            spec: Object.spec{
-              affinity: Object.spec.affinity{
-                nodeAffinity: Object.spec.affinity.nodeAffinity{
-                  preferredDuringSchedulingIgnoredDuringExecution: [
-                    Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution{
-                      weight: 100,
-                      preference: Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution.preference{
-                        matchExpressions: [
-                          Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution.preference.matchExpressions{
-                            key: "node-role.kubernetes.io/control-plane",
-                            operator: "DoesNotExist"
-                          }
+          !has(object.spec.affinity) ?
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity",
+              value: {
+                "nodeAffinity": {
+                  "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                      "weight": dyn(100),
+                      "preference": dyn({
+                        "matchExpressions": [
+                          {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
                         ]
-                      }
+                      })
                     }
                   ]
                 }
               }
             }
-          }
+          ] :
+          !has(object.spec.affinity.nodeAffinity) ?
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity",
+              value: {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "weight": dyn(100),
+                    "preference": dyn({
+                      "matchExpressions": [
+                        {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+                      ]
+                    })
+                  }
+                ]
+              }
+            }
+          ] :
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity/preferredDuringSchedulingIgnoredDuringExecution",
+              value: [
+                {
+                  "weight": dyn(100),
+                  "preference": dyn({
+                    "matchExpressions": [
+                      {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+                    ]
+                  })
+                }
+              ]
+            }
+          ]
