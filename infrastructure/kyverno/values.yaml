@@ -71,6 +71,24 @@ kyverno:
     serviceMonitor:
       enabled: true
 
+    # Needed so the reports-controller can background-scan/report on
+    # HTTPRoutes for the pocket-id generate-oidc-security-policy
+    # GeneratingPolicy (infrastructure/pocket-id/templates/kyverno-policy.yaml).
+    # Without this, the policy's status shows:
+    #   "Policy is not ready for reporting, missing permissions: get/list/watch
+    #   gateway.networking.k8s.io/v1, Resource=httproutes"
+    rbac:
+      clusterRole:
+        extraResources:
+          - apiGroups:
+              - gateway.networking.k8s.io
+            resources:
+              - httproutes
+            verbs:
+              - get
+              - list
+              - watch
+
   admissionController:
     replicas: 3
 
