@@ -1,76 +1,76 @@
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Migrated from the legacy kyverno.io/v1 ClusterPolicy type (removed in
+# Kyverno v1.20, see https://kyverno.io/docs/guides/migration-to-cel/) to the
+# CEL-based policies.kyverno.io/v1alpha1 GeneratingPolicy type.
+#
+# Triggered by any HTTPRoute labeled security: authenticated. For each one it:
+#  1. Clones the oidc-secret Secret from kube-system into the HTTPRoute's
+#     namespace (so Envoy Gateway's SecurityPolicy can reference it locally).
+#  2. Generates an Envoy Gateway SecurityPolicy enforcing OIDC auth against
+#     pocket-id for that HTTPRoute.
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
 metadata:
   name: generate-oidc-security-policy
 spec:
-  rules:
-    - name: clone-oidc-secret-to-namespace
-      match:
-        any:
-          - resources:
-              kinds:
-                - HTTPRoute
-              selector:
-                matchLabels:
-                  security: authenticated
-      context:
-        - name: clientID
-          apiCall:
-            urlPath: "/api/v1/namespaces/kube-system/secrets/oidc-secret"
-            jmesPath: "data.\"client-id\""
-        - name: clientSecret
-          apiCall:
-            urlPath: "/api/v1/namespaces/kube-system/secrets/oidc-secret"
-            jmesPath: "data.\"client-secret\""
-      generate:
-        generateExisting: true
-        apiVersion: v1
-        kind: Secret
-        name: "oidc-secret"
-        namespace: "{{ `{{ request.object.metadata.namespace }}` }}"
-        synchronize: true
-        data:
-          type: Opaque
-          data:
-            client-id: "{{ `{{ clientID }}` }}"
-            client-secret: "{{ `{{ clientSecret }}` }}"
-    - name: generate-security-policy-for-httproute
-      match:
-        any:
-          - resources:
-              kinds:
-                - HTTPRoute
-              selector:
-                matchLabels:
-                  security: authenticated
-      generate:
-        generateExisting: true
-        apiVersion: gateway.envoyproxy.io/v1alpha1
-        kind: SecurityPolicy
-        name: "{{ `{{ request.object.metadata.name }}` }}-auth"
-        namespace: "{{ `{{ request.object.metadata.namespace }}` }}"
-        synchronize: true
-        data:
-          spec:
-            targetRefs:
-              - group: gateway.networking.k8s.io
-                kind: HTTPRoute
-                name: "{{ `{{ request.object.metadata.name }}` }}"
-            oidc:
-              provider:
-                issuer: "https://pi.rsr.net"
-                authorizationEndpoint: "https://pi.rsr.net/authorize"
-                tokenEndpoint: "http://pocket-id.kube-system.svc.cluster.local:1411/api/oidc/token"
-              clientIDRef:
-                name: "oidc-secret"
-              clientSecret:
-                name: "oidc-secret"
-              redirectURL: "https://{{ `{{ request.object.spec.hostnames[0] }}` }}/oauth2/callback"
-              logoutPath: "/logout"
-              scopes:
-                - openid
-                - email
-                - profile
-                - groups
-              cookieDomain: "rsr.net"
+  evaluation:
+    synchronize:
+      enabled: true
+    generateExisting:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["httproutes"]
+    objectSelector:
+      matchLabels:
+        security: authenticated
+  variables:
+    - name: routeName
+      expression: "object.metadata.name"
+    - name: routeNamespace
+      expression: "object.metadata.namespace"
+    - name: routeHost
+      expression: "object.spec.hostnames[0]"
+    - name: oidcSecret
+      expression: resource.Get("v1", "secrets", "kube-system", "oidc-secret")
+    - name: securityPolicy
+      expression: >-
+        {
+          "kind": dyn("SecurityPolicy"),
+          "apiVersion": dyn("gateway.envoyproxy.io/v1alpha1"),
+          "metadata": dyn({
+            "name": variables.routeName + "-auth"
+          }),
+          "spec": dyn({
+            "targetRefs": dyn([
+              {
+                "group": "gateway.networking.k8s.io",
+                "kind": "HTTPRoute",
+                "name": variables.routeName
+              }
+            ]),
+            "oidc": dyn({
+              "provider": dyn({
+                "issuer": "https://pi.rsr.net",
+                "authorizationEndpoint": "https://pi.rsr.net/authorize",
+                "tokenEndpoint": "http://pocket-id.kube-system.svc.cluster.local:1411/api/oidc/token"
+              }),
+              "clientIDRef": dyn({
+                "name": "oidc-secret"
+              }),
+              "clientSecret": dyn({
+                "name": "oidc-secret"
+              }),
+              "redirectURL": "https://" + variables.routeHost + "/oauth2/callback",
+              "logoutPath": "/logout",
+              "scopes": dyn(["openid", "email", "profile", "groups"]),
+              "cookieDomain": "rsr.net"
+            })
+          })
+        }
+  generate:
+    - expression: generator.Apply(variables.routeNamespace, [variables.oidcSecret])
+    - expression: generator.Apply(variables.routeNamespace, [variables.securityPolicy])

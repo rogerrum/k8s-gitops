@@ -1,5 +1,13 @@
 kyverno:
 
+  # Temporary: acknowledges that the pocket-id generate-oidc-security-policy
+  # ClusterPolicy (infrastructure/pocket-id/templates/kyverno-policy.yaml) is
+  # a legacy kyverno.io/v1 policy no longer enforced by Kyverno v1.20+, so the
+  # chart's pre-upgrade hook doesn't block syncing. Remove this once that
+  # policy is migrated to the CEL-based GeneratingPolicy type.
+  upgrade:
+    acknowledgeLegacyPoliciesNotEnforced: true
+
   grafana:
     enabled: true
     annotations:

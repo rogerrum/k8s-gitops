@@ -7,7 +7,7 @@
 # Migrated from the legacy kyverno.io/v1 ClusterPolicy type (removed in
 # Kyverno v1.20, see https://kyverno.io/docs/guides/migration-to-cel/) to the
 # CEL-based policies.kyverno.io/v1alpha1 MutatingPolicy type.
-apiVersion: policies.kyverno.io/v1alpha1
+apiVersion: policies.kyverno.io/v1
 kind: MutatingPolicy
 metadata:
   name: prefer-worker-nodes
@@ -24,30 +24,35 @@ spec:
         operations: ["CREATE"]
         resources: ["pods"]
   matchConditions:
+    # kube-system: system components, daemonsets, etcd
+    # kyverno: admission webhook controllers must be highly available
+    # longhorn-system: storage system manages its own scheduling
     - name: exclude-system-namespaces
-      expression: >
+      expression: >-
         !(object.metadata.namespace in
           ["kube-system", "kyverno", "longhorn-system"])
-        # kube-system: system components, daemonsets, etcd
-        # kyverno: admission webhook controllers must be highly available
-        # longhorn-system: storage system manages its own scheduling
   mutations:
-    - patchType: JSONPatch
-      jsonPatch:
+    # ApplyConfiguration is a structured (server-side-apply-style) merge, so
+    # this only ever touches nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution
+    # — any existing requiredDuringSchedulingIgnoredDuringExecution or other
+    # affinity fields on the pod are preserved, same as the original
+    # patchStrategicMerge behavior.
+    - patchType: ApplyConfiguration
+      applyConfiguration:
         expression: >
-          !has(object.spec.affinity) ?
-          [
-            JSONPatch{
-              op: "add",
-              path: "/spec/affinity",
-              value: {
-                "nodeAffinity": {
-                  "preferredDuringSchedulingIgnoredDuringExecution": [
-                    {
-                      "weight": 100,
-                      "preference": {
-                        "matchExpressions": [
-                          {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+          Object{
+            spec: Object.spec{
+              affinity: Object.spec.affinity{
+                nodeAffinity: Object.spec.affinity.nodeAffinity{
+                  preferredDuringSchedulingIgnoredDuringExecution: [
+                    Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution{
+                      weight: 100,
+                      preference: Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution.preference{
+                        matchExpressions: [
+                          Object.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution.preference.matchExpressions{
+                            key: "node-role.kubernetes.io/control-plane",
+                            operator: "DoesNotExist"
+                          }
                         ]
                       }
                     }
@@ -55,39 +60,4 @@ spec:
                 }
               }
             }
-          ] :
-          !has(object.spec.affinity.nodeAffinity) ?
-          [
-            JSONPatch{
-              op: "add",
-              path: "/spec/affinity/nodeAffinity",
-              value: {
-                "preferredDuringSchedulingIgnoredDuringExecution": [
-                  {
-                    "weight": 100,
-                    "preference": {
-                      "matchExpressions": [
-                        {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
-                      ]
-                    }
-                  }
-                ]
-              }
-            }
-          ] :
-          [
-            JSONPatch{
-              op: "add",
-              path: "/spec/affinity/nodeAffinity/preferredDuringSchedulingIgnoredDuringExecution",
-              value: [
-                {
-                  "weight": 100,
-                  "preference": {
-                    "matchExpressions": [
-                      {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
-                    ]
-                  }
-                }
-              ]
-            }
-          ]
+          }
