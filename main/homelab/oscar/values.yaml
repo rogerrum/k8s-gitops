@@ -1,5 +1,16 @@
 app-template:
 
+  defaultPodOptions:
+    # Avoid the dedicated Longhorn storage nodes -- they're CPU-constrained
+    # and I/O-contended, and this app doesn't need to be there.
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: storage
+                  operator: DoesNotExist
+
   controllers:
     main:
       containers:
@@ -41,13 +52,34 @@ app-template:
 
 
   persistence:
-    data:
+    oscar-data:
+      enabled: true
+      existingClaim: "oscar-data"
+      globalMounts:
+        - path: /config/Documents/OSCAR20_Data
+
+    oscar-data-v1:
       enabled: true
       existingClaim: "nas-data-pvc"
       globalMounts:
-        - path: /config/
-          subPath: oscar
+        - path: /config/Documents/OSCAR_Data
+          subPath: oscar-v2/OSCAR_Data
 
+    # ezShare SD card downloads -- fine on the NAS PVC.
+    sdcard:
+      enabled: true
+      existingClaim: "nas-data-pvc"
+      globalMounts:
+        - path: /config/SDCARD
+          subPath: oscar-v2/SDCARD
+
+    # Destination for manual "File -> Profiles -> Backup Profile..." exports.
+    backup:
+      enabled: true
+      existingClaim: "nas-data-pvc"
+      globalMounts:
+        - path: /config/Backup
+          subPath: oscar-v2/Backup
 cron:
   image:
     repository: ghcr.io/rogerrum/docker-oscar-cron

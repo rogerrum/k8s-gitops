@@ -23,8 +23,8 @@ spec:
                 privileged: true
               volumeMounts:
                 - name: backup
-                  mountPath: /config
-                  subPath: oscar
+                  mountPath: /config/SDCARD
+                  subPath: oscar-v2
           volumes:
             - name: backup
               persistentVolumeClaim:
