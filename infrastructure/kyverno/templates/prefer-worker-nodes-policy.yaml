@@ -3,40 +3,91 @@
 # so the scheduler fills worker nodes before using control-plane nodes.
 # CP nodes remain available as overflow — nothing is blocked.
 # Excludes only namespaces that have legitimate reasons to run on CP/all nodes.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+#
+# Migrated from the legacy kyverno.io/v1 ClusterPolicy type (removed in
+# Kyverno v1.20, see https://kyverno.io/docs/guides/migration-to-cel/) to the
+# CEL-based policies.kyverno.io/v1alpha1 MutatingPolicy type.
+apiVersion: policies.kyverno.io/v1alpha1
+kind: MutatingPolicy
 metadata:
   name: prefer-worker-nodes
 spec:
-  admission: true
-  background: false
-  emitWarning: false
-  validationFailureAction: Audit
-  rules:
-    - name: add-worker-node-preference
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      exclude:
-        any:
-          - resources:
-              kinds:
-                - Pod
-              namespaces:
-                - kube-system      # system components, daemonsets, etcd
-                - kyverno          # admission webhook controllers must be highly available
-                - longhorn-system  # storage system manages its own scheduling
-      mutate:
-        patchStrategicMerge:
-          spec:
-            affinity:
-              nodeAffinity:
-                preferredDuringSchedulingIgnoredDuringExecution:
-                  - weight: 100
-                    preference:
-                      matchExpressions:
-                        - key: node-role.kubernetes.io/control-plane
-                          operator: DoesNotExist
+  evaluation:
+    admission:
+      enabled: true
+    mutateExisting:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: exclude-system-namespaces
+      expression: >
+        !(object.metadata.namespace in
+          ["kube-system", "kyverno", "longhorn-system"])
+        # kube-system: system components, daemonsets, etcd
+        # kyverno: admission webhook controllers must be highly available
+        # longhorn-system: storage system manages its own scheduling
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >
+          !has(object.spec.affinity) ?
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity",
+              value: {
+                "nodeAffinity": {
+                  "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                      "weight": 100,
+                      "preference": {
+                        "matchExpressions": [
+                          {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ] :
+          !has(object.spec.affinity.nodeAffinity) ?
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity",
+              value: {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "weight": 100,
+                    "preference": {
+                      "matchExpressions": [
+                        {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ] :
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity/preferredDuringSchedulingIgnoredDuringExecution",
+              value: [
+                {
+                  "weight": 100,
+                  "preference": {
+                    "matchExpressions": [
+                      {"key": "node-role.kubernetes.io/control-plane", "operator": "DoesNotExist"}
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
