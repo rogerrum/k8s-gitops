@@ -30,6 +30,7 @@ spec:
           from: All
       tls:
         certificateRefs:
-          - kind: Secret
+          - group: ""
+            kind: Secret
             name: acme-crt-secret
             namespace: cert-manager

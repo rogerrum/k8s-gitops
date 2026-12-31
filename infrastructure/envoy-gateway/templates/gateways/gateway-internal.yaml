@@ -31,7 +31,8 @@ spec:
           from: All
       tls:
         certificateRefs:
-          - kind: Secret
+          - group: ""
+            kind: Secret
             name: rsr-crt-secret
             namespace: cert-manager
     # Forgejo SSH (git clone/push) - shares this gateway's IP so git.rsr.net
